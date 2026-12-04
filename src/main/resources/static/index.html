@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <title>DevSecOps Runner</title>
+  <style>
+    body { background: #fff8dc; font-family: Arial, sans-serif; text-align: center; margin: 20px; }
+    canvas { background: #eaf4fb; border: 4px solid #a7c7e7; border-radius: 20px; width: 100%; max-width: 1000px; }
+    button { padding: 12px 28px; font-size: 18px; cursor: pointer; border: none; border-radius: 20px; color: #4a6fa5; }
+    #start { position: absolute; background: #a7c7e7; }
+    #stop { background: #fde68a; margin-left: 200px; }
+    #score { font-size: 24px; color: #4a6fa5; }
+  </style>
+</head>
+<body>
+  <button id="start">▶ Démarrer</button>
+  <button id="stop">■ Arrêter</button>
+  <p id="score">🛡️ 0 &nbsp; 🐞 0</p>
+  <canvas id="game" width="1000" height="400"></canvas>
+
+  <script>
+    // ----- The game -----
+    const canvas = document.getElementById("game");
+    const ctx = canvas.getContext("2d");
+    const scoreText = document.getElementById("score");
+    const ground = 320;
+    const air = 180;
+    const goodItems = ["TRIVY", "LEAKS", "SONAR"];
+    const badItems = ["CVE", "BUG", "ERROR", "SECRET"];
+
+    let player, items, tools, dodged, frame;
+    let running = false;
+
+    function resetGame() {
+      player = { x: 80, y: ground, w: 60, h: 60, speedY: 0 };
+      items = [];
+      tools = 0;
+      dodged = 0;
+      frame = 0;
+    }
+
+    function jump() {
+      if (running && player.y === ground) {
+        player.speedY = -15;
+      }
+    }
+
+    // Do two rectangles touch?
+    function touch(a, b) {
+      return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+    }
+
+    function addItem() {
+      const good = Math.random() < 0.5;
+      const list = good ? goodItems : badItems;
+      const label = list[Math.floor(Math.random() * list.length)];
+      // Each item can be on the ground or in the air
+      const y = Math.random() < 0.5 ? ground : air;
+      items.push({ x: canvas.width, y: y, w: 80, h: 60, good: good, label: label, done: false });
+    }
+
+    function update() {
+      // Gravity: the code falls back down (small value = long jump)
+      player.speedY += 0.4;
+      player.y += player.speedY;
+      if (player.y > ground) {
+        player.y = ground;
+        player.speedY = 0;
+      }
+
+      // A new item every 120 frames
+      frame++;
+      if (frame % 120 === 0) {
+        addItem();
+      }
+
+      for (const item of items) {
+        item.x -= 3;
+
+        if (touch(player, item)) {
+          if (item.good) {
+            tools++;           // security tool collected
+            item.done = true;
+          } else {
+            running = false;   // vulnerability touched = game over
+            scoreText.textContent = `❌ ${item.label}   🛡️ ${tools}   🐞 ${dodged}`;
+          }
+        }
+
+        if (item.x + item.w < 0) {
+          if (!item.good) {
+            dodged++;          // vulnerability avoided
+          }
+          item.done = true;
+        }
+      }
+
+      // Remove collected or finished items
+      items = items.filter(function (item) {
+        return !item.done;
+      });
+    }
+
+    function drawBox(box, color, text) {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.roundRect(box.x, box.y, box.w, box.h, 15);
+      ctx.fill();
+      ctx.fillStyle = "#4a6fa5";
+      ctx.font = "bold 16px Arial";
+      ctx.textAlign = "center";
+      ctx.fillText(text, box.x + box.w / 2, box.y + box.h / 2 + 6);
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      drawBox(player, "#fde68a", "</>");
+      for (const item of items) {
+        drawBox(item, "#a7c7e7", item.label);
+      }
+    }
+
+    function loop() {
+      if (!running) {
+        return;
+      }
+      update();
+      draw();
+      if (running) {
+        scoreText.textContent = `🛡️ ${tools}   🐞 ${dodged}`;
+        requestAnimationFrame(loop);
+      }
+    }
+
+    // ----- "Arrêter" button: actually starts (and stops) the game -----
+    document.getElementById("stop").addEventListener("click", function () {
+      if (running) {
+        running = false;
+      } else {
+        resetGame();
+        running = true;
+        loop();
+      }
+    });
+
+    // ----- Jump with Space or click -----
+    document.addEventListener("keydown", function (event) {
+      if (event.code === "Space") {
+        event.preventDefault();
+        jump();
+      }
+    });
+    canvas.addEventListener("click", jump);
+
+    resetGame();
+    draw();
+
+    // ----- "Démarrer" button: runs away -----
+    const start = document.getElementById("start");
+
+    start.addEventListener("mouseover", function () {
+      const x = Math.random() * (window.innerWidth - start.offsetWidth);
+      const y = Math.random() * (window.innerHeight - start.offsetHeight);
+      start.style.left = `${x}px`;
+      start.style.top = `${y}px`;
+    });
+  </script>
+</body>
+</html>
