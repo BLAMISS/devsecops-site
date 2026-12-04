@@ -79,3 +79,21 @@ jobs:
           format: 'table'
           exit-code: '1'
           severity: 'CRITICAL,HIGH'
+      
+
+      # Trivy report (JSON)
+      - name: Generate Trivy report
+        if: always()
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: site:latest
+          format: 'json'
+          output: 'trivy-report.json'
+
+      # Upload the Trivy report
+      - name: Upload Trivy report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: trivy-report
+          path: trivy-report.json
